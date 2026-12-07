@@ -1,0 +1,8 @@
+body { margin: 0; overflow: hidden; background: #f3f3f3; font-family: sans-serif; }
+canvas { display: block; cursor: crosshair; }
+.guide {
+    position: fixed; top: 12px; left: 12px;
+    background: rgba(0, 0, 0, 0.78); color: #fff;
+    padding: 10px 14px; border-radius: 8px; font-size: 13px; line-height: 1.5;
+    pointer-events: none;
+}
