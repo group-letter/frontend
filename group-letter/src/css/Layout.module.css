@@ -1,0 +1,15 @@
+header {
+    width: 100vw;
+}
+.link {
+    position: absolute;
+    right: 10px;
+    top: 10px;
+}
+.profile_image {
+    border-radius: 50%;
+    background-color: red;
+    display: inline-block;
+    width: 55px;
+    height: 55px;
+}
