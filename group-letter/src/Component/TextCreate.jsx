@@ -30,7 +30,8 @@ export default function TextCreate() {
     }, [])
     return (
         <div id="div" className={style.div}>
-            hi
+            <input type="text"></input>
+            <input type="color"></input>
         </div>
     )
 }

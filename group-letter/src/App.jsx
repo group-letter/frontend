@@ -1,15 +1,16 @@
 import { Route, Routes } from "react-router"
 import Layout from "./Component/Layout"
 import NotFound from "./page/NotFound"
-import Test from "./test"
+import Test from "./Test.jsx"
+import Home from "./page/Home"
 
 function App() {
     return (
         <Routes>
             <Route path="/" element={<Layout/>}>
-                {/* <Route index element={<Test />}/> */}
+                <Route index element={<Home />}/>
                 <Route path="paper/:id" element={<Test />}/>
-                <Route path="my" element={<p>my</p>}/>
+                {/* <Route path="my" element={<p>my</p>}/> */}
             </Route>
             <Route path="*" element={<NotFound what="페이지를"/>}/>
         </Routes>
