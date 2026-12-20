@@ -1,0 +1,11 @@
+.div {
+    box-shadow: 0 0 5px 0 black;
+    width: 300px;
+    height: 150px;
+    display: block;
+    background-color: red;
+    position: absolute;
+    bottom: 10px;
+    right: 10px;
+    border-radius: 15px;
+}

@@ -1,7 +1,9 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useReducer, useRef, useState } from 'react'
 import './App.css'
-import TextCreate from './Component/TextCreate';
+import TextUpdate from './Component/TextUpdate';
 import { useParams } from 'react-router';
+import TextCreate from './Component/TextCreate';
+import modetype from './modetype';
 // const data = {
 //   data: {
 //     "_id": "a",
@@ -38,33 +40,45 @@ import { useParams } from 'react-router';
 //     ]
 //   }
 // }
+function dataReducer(state, action) {
+  switch (action.type) {
+    case "init": {
+      console.log(action)
+      return action.payload
+    }
+    case modetype.LETTERMOVE: {
+      const newState = state.filter(f => f !== action.payload)
+      newState.push(action.payload)
+      return newState
+    }
+    case modetype.LETTERCLICK: {
+      const newState = state.map(it => it.id === action.payload.id ? action.payload : it)
+      return newState
+    }
+    case modetype.LETTERCREATE: {
+      const newState = [...state]
+      newState.push(action.payload)
+      return newState
+    }
+    case "delete": {
+      const newState = state.filter(it => it.id !== action.id)
+      return newState
+    }
+  }
+}
 function Test() {
   const { id } = useParams()
   const canvas_ref = useRef(null)
   const ctx_ref = useRef(null)
   const camera_ref = useRef({x: 0, y: 0, zoom: 1})
-  const modetype_ref = useRef(Object.freeze({
-    NONE: "NONE",
-    DRAG: "DRAG",
-    LETTERCLICK: "LETTERCLICK",
-    LETTERMOVE: "LETTERMOVE",
-    LETTERCREATE: "LETTERCREATE",
-  }))
-  const mode_ref = useRef({ type: modetype_ref.current.NONE, data: null })
-  const data_ref = useRef({data: {letter: []}})
-  const [loading, setLoading] = useState(true)
+  // const [mode, setMode] = useState({ type: modetype_ref.current.NONE, data: null })
+  const mode_ref = useRef({ type: modetype.NONE, data: null })
+  const [letterCreate, setLetterCreate] = useState({type: mode_ref.current.type, positionX: 0, positionY: 0})
+  const [letterClick, setLetterClick] = useState(null)
+  const [data, dataDispatch] = useReducer(dataReducer, [])
+  const [error, setError] = useState()
 
-  // paper(id)
-  // .then((response) => {
-  //   data_ref.current = response
-  //   draw()
-  //   setLoading(true)
-  // })
-  // .catch((error) => {
-  //   return "문제가 발생했습니다."
-  // })
-
-  function draw() {
+  const draw = useCallback(function draw() {
     const canvas = canvas_ref.current
     const ctx = ctx_ref.current
     const camera = camera_ref.current
@@ -93,15 +107,15 @@ function Test() {
     
     // const mode = mode_ref.current
     // const modetype = modetype_ref.current
-    const data = data_ref.current
-    data.data.letter.forEach(letter => {
+    // const data = data_ref.current
+    data.forEach(letter => {
       // console.log(letter)
       // if (letter.letter) {
         // ctx.save()
         ctx.setTransform(1, 0, 0, 1, 0, 0)
         ctx.beginPath()
         ctx.textBaseline = "top"
-        ctx.font = `${48 * camera.zoom}px cursive`
+        ctx.font = `${letter.size * camera.zoom}px cursive`
         ctx.fillStyle = `#${letter.color}`
         ctx.fillText(letter.letter, Math.round(letter.positionX * camera.zoom + camera.x), Math.round(letter.positionY * camera.zoom + camera.y))
         // if (mode.type === modetype.LETTERMOVE && mode.data.letter && letter === mode.data.letter) {
@@ -133,7 +147,7 @@ function Test() {
     //   ctx.stroke(path2d)
     //   ctx.fill(path2d)
     // }
-  }
+  }, [data])
 
   function screenToWorld(x, y) {
     const camera = camera_ref.current
@@ -143,12 +157,13 @@ function Test() {
     }
   }
 
-  function auto() {
+  const auto = useCallback(function auto() {
     const mode = mode_ref.current
-    const modetype = modetype_ref.current
+    // const modetype = modetype_ref.current
+    // console.log(mode)
     if (mode.data.auto) return
     function step() {
-      if ((mode.type !== modetype.LETTERMOVE && mode.type !== modetype.LETTERCREATE) || !mode.data.letter) {
+      if ((mode.type !== modetype.LETTERMOVE /*&& mode.type !== modetype.LETTERCREATE*/) || !mode.data.letter) {
         mode.data.auto = null
         return
       }
@@ -183,31 +198,33 @@ function Test() {
         draw()
       }
       mode.data.auto = requestAnimationFrame(step)
+      // setMode(prev => ({...prev, auto: requestAnimationFrame(step)}))
     }
     mode.data.auto = requestAnimationFrame(step)
-  }
+    // setMode(prev => ({...prev, auto: requestAnimationFrame(step)}))
+  }, [draw])
   
-  function isColliding(a, b) {
-    return (
-      a.positionX < b.positionX + b.sizeX &&
-      a.positionX + a.sizeX > b.positionX &&
-      a.positionY < b.positionY + b.sizeY &&
-      a.positionY + a.sizeY > b.positionY
-    )
-  }
+  // function isColliding(a, b) {
+  //   return (
+  //     a.positionX < b.positionX + b.sizeX &&
+  //     a.positionX + a.sizeX > b.positionX &&
+  //     a.positionY < b.positionY + b.sizeY &&
+  //     a.positionY + a.sizeY > b.positionY
+  //   )
+  // }
 
   function getFrameAt(x, y) {
-    const data = data_ref.current
+    // const data = data_ref.current
     const ctx = ctx_ref.current
-    for (let i = data.data.letter.length - 1; i >= 0; i--) {
-      const f = data.data.letter[i]
+    for (let i = data.length - 1; i >= 0; i--) {
+      const f = data[i]
       let w, h
       // console.log(f)
       if (f.letter) {
         ctx.save()
-        ctx.font = "48px cursive"
+        ctx.font = "64px cursive"
         w = ctx.measureText(f.letter).width
-        h = 48
+        h = 64
         ctx.restore()
       }
       else {
@@ -221,29 +238,29 @@ function Test() {
     return null
   }
 
+  const paper = useCallback(async function paper(id) {
+    await fetch(`http://localhost:8080/api/paper/${id}`)
+    .then((response) => {
+      if (!response.ok) {
+        // console.log(response)
+        // console.log(response.status)
+        throw new Error("문제가 발생했습니다.\n" + `${response.status}, ${response.statusText}`)
+      }
+      return response.json()
+    })
+    .then((data) => {
+      // data_ref.current = data
+      // setData(data)
+      dataDispatch({type: "init", payload: data.data.letter})
+      console.log(data)
+      // draw()
+    })
+    .catch((error) => {
+      setError(error.message)
+    })
+  }, [])
+
   useEffect(() => {
-    async function paper(id) {
-      await fetch(`http://localhost:8080/api/paper/${id}`)
-      .then((response) => {
-        if (!response.ok) {
-          throw new Error("문제가 발생했습니다.")
-        }
-        return response.json()
-      })
-      .then((data) => {
-        data_ref.current = data
-        console.log(data)
-        setLoading(false)
-        draw()
-      })
-      .catch((error) => {
-        console.log(error)
-        throw new Error("에러:" + error)
-      })
-    }
-
-    paper(id)
-
     const canvas = canvas_ref.current
 
     if (canvas) {
@@ -260,8 +277,6 @@ function Test() {
       return
     }
 
-    let camera = camera_ref.current
-
     function resize() {
       canvas.width = window.innerWidth
       canvas.height = window.innerHeight
@@ -269,13 +284,21 @@ function Test() {
     }
     window.addEventListener("resize", resize)
     resize()
-    
-    window.addEventListener("mousemove", (e) => {
+
+    return () => {
+      window.removeEventListener("resize", resize)
+    }
+  }, [draw])
+  
+  useEffect(() => {
+    let camera = camera_ref.current
+
+    const mouseMove = (e) => {
       const mode = mode_ref.current
-      const modetype = modetype_ref.current
+      // const modetype = modetype_ref.current
       const mouse = {x: e.clientX, y: e.clientY}
       // console.log(mode)
-      if (!mode) return
+      // if (!mode) return
       switch (mode.type) {
         case modetype.DRAG: {
           camera.x += mouse.x - mode.data.x
@@ -286,32 +309,33 @@ function Test() {
         }
         case modetype.LETTERMOVE: {
           const lettermove = screenToWorld(mouse.x, mouse.y)
-          const data = data_ref.current
+          // const data = data_ref.current
           mode.data.x = mouse.x
           mode.data.y = mouse.y
           let nextX = Math.round(lettermove.x - mode.data.lettermove.x)
           let nextY = Math.round(lettermove.y - mode.data.lettermove.y)
-          const testX = { ...mode.data.letter, positionX: nextX }
-          const hitX = data.data.letter.find(f => f !== mode.data.letter && isColliding(testX, f))
-          if (hitX) {
-            if (mode.data.letter.positionX < hitX.positionX) {
-              nextX = hitX.positionX - mode.data.letter.sizeX
-            }
-            else {
-              nextX = hitX.positionX + hitX.sizeX
-            }
-          }
+          // const testX = { ...mode.data.letter, positionX: nextX }
+          // const letters = data ?? []
+          // const hitX = letters.find(f => f !== mode.data.letter && isColliding(testX, f))
+          // if (hitX) {
+          //   if (mode.data.letter.positionX < hitX.positionX) {
+          //     nextX = hitX.positionX - mode.data.letter.sizeX
+          //   }
+          //   else {
+          //     nextX = hitX.positionX + hitX.sizeX
+          //   }
+          // }
           mode.data.letter.positionX = nextX
-          const testY = { ...mode.data.letter, positionY: nextY}
-          const hitY = data.data.letter.find(f => f !== mode.data.letter && isColliding(testY, f))
-          if (hitY) {
-            if (mode.data.letter.positionY < hitY.positionY) {
-              nextY = hitY.positionY - mode.data.letter.sizeY
-            }
-            else {
-              nextY = hitY.positionY +  hitY.sizeY
-            }
-          }
+          // const testY = { ...mode.data.letter, positionY: nextY}
+          // const hitY = letters.find(f => f !== mode.data.letter && isColliding(testY, f))
+          // if (hitY) {
+          //   if (mode.data.letter.positionY < hitY.positionY) {
+          //     nextY = hitY.positionY - mode.data.letter.sizeY
+          //   }
+          //   else {
+          //     nextY = hitY.positionY +  hitY.sizeY
+          //   }
+          // }
           mode.data.letter.positionY = nextY
           draw()
           break
@@ -328,10 +352,10 @@ function Test() {
         //   break
         // }
       }
-    })
-    window.addEventListener("mouseup", () => {
+    }
+    const mouseUp = () => {
       const mode = mode_ref.current
-      const modetype = modetype_ref.current
+      // const modetype = modetype_ref.current
       switch (mode.type) {
         case modetype.LETTERMOVE: {
           if (mode.data.auto) {
@@ -353,49 +377,72 @@ function Test() {
           mode.data = null
           break
         }
-        case modetype.LETTERCREATE: {
-          const data = data_ref.current
-          if (mode.data.letter) {
-            if (mode.data.letter.sizeX > 0 && mode.data.letter.sizeY > 0 && !data.data.letter.some(f => isColliding(mode.data.letter, f))) {
-              mode.data.letter.id = data.data.letter.length + 1
-              data.data.letter.push(mode.data.letter)
-            }
-            draw()
-          }
-          if (mode.data.auto) {
-            cancelAnimationFrame(mode.data.auto)
-          }
-          mode.type = modetype.NONE
-          mode.data = null
-          break
-        }
+        // case modetype.LETTERCREATE: {
+        //   // const data = data_ref.current
+        //   if (mode.data.letter) {
+        //     if (mode.data.letter.sizeX > 0 && mode.data.letter.sizeY > 0 && !data.data.letter.some(f => isColliding(mode.data.letter, f))) {
+        //       mode.data.letter.id = data.data.letter.length + 1
+        //       setData({...data}.push(mode.data.letter))
+        //       // data.data.letter.push()
+        //     }
+        //     draw()
+        //   }
+        //   if (mode.data.auto) {
+        //     cancelAnimationFrame(mode.data.auto)
+        //   }
+        //   mode.type = modetype.NONE
+        //   mode.data = null
+        //   break
+        // }
         case modetype.DRAG: {
           mode.type = modetype.NONE
           mode.data = null
           break
         }
       }
-    })
-  }, [id])
+    }
+
+    window.addEventListener("mousemove", mouseMove)
+    window.addEventListener("mouseup", mouseUp)
+    return () => {
+      window.removeEventListener("mousemove", mouseMove)
+      window.removeEventListener("mouseup", mouseUp)
+    }
+  }, [id, draw, data])
+
+  useEffect(() => {
+    paper(id)
+  }, [id, paper])
+
+  useEffect(() => {
+    draw()
+  }, [data, draw])
 
   const onMouseDown = (e) => {
     const mode = mode_ref.current
-    const modetype = modetype_ref.current
+    // const modetype = modetype_ref.current
     const mouse = {x: e.clientX, y: e.clientY}
     const world = screenToWorld(mouse.x, mouse.y)
     const hit = getFrameAt(world.x, world.y)
     if (hit) {
       mode.type = modetype.LETTERMOVE
       mode.data = {letter: hit, lettermove: {x: world.x - parseInt(hit.positionX), y: world.y - parseInt(hit.positionY)}, auto: null, x: mouse.x, y: mouse.y}
-      const data = data_ref.current
-      data.data.letter = data.data.letter.filter(f => f !== hit)
-      data.data.letter.push(hit)
+      // setMode({type: modetype.LETTERMOVE, data: {letter: hit, lettermove: {x: world.x - parseInt(hit.positionX), y: world.y - parseInt(hit.positionY)}, auto: null, x: mouse.x, y: mouse.y}})
+      // const data = data_ref.current
+      // data.data.letter = data.data.letter.filter(f => f !== hit)
+      // data.data.letter.push(hit)
+      // const letters = data.filter(f => f !== hit)
+      // letters.push(hit)
+      // setData({data: {letter: letters}})
+      dataDispatch({type: modetype.LETTERMOVE, payload: hit})
       auto()
     }
     else {
-      // console.log("drag")
+      setLetterClick(null)
+      console.log("drag")
       mode.type = modetype.DRAG
       mode.data = {x: mouse.x, y: mouse.y}
+      // setMode({type: modetype.DRAG, data: {x: mouse.x, y: mouse.y}})
       // mode.type = modetype.LETTERCREATE
       // mode.data = {letter: {
       //     "sizeX": 0,
@@ -417,13 +464,12 @@ function Test() {
     camera.y = e.clientY - (e.clientY - camera.y) * (zoom / camera.zoom)
     camera.zoom = zoom
     
-    const data = data_ref.current
-    draw(data)
+    draw()
   }
 
   const onClick = (e) => {
     const mode = mode_ref.current
-    const modetype = modetype_ref.current
+    // const modetype = modetype_ref.current
     switch (mode.type) {
       case modetype.NONE: {
         const mouse = {x: e.clientX, y: e.clientY}
@@ -433,6 +479,8 @@ function Test() {
           // console.log(hit)
           mode.type = modetype.LETTERCLICK
           mode.data = {letter: hit}
+          // setMode({type: modetype.LETTERCLICK, data: {letter: hit}})
+          setLetterClick(hit)
           draw()
         }
       }
@@ -441,60 +489,60 @@ function Test() {
 
   const onDoubleClick = (e) => {
     const mode = mode_ref.current
-    const modetype = modetype_ref.current
-    const world = screenToWorld(e.clientX, e.clientY)
+    // const modetype = modetype_ref.current
     switch (mode.type) {
       case modetype.NONE: {
-        const text = prompt("입력")
-        if (text) {
+        const world = screenToWorld(e.clientX, e.clientY)
+        const hit = getFrameAt(world.x, world.y)
+        if (!hit) {
           mode.type = modetype.LETTERCREATE
-          const data = data_ref.current
-          const letter = {
-            "id": data.data.letter.length + 1,
-            "positionX": world.x,
-            "positionY": world.y,
-            "rotation": 0,
-            "letter": text,
-            "color": "000000",
-          }
-          fetch("http://localhost:8080/api/letter", {
-            method: "POST",
-            headers: {
-                'Content-Type': 'application/json; charset=UTF-8',
-            },
-            body: JSON.stringify({
-              paper: id,
-              letter: letter.letter,
-              positionX: letter.positionX,
-              positionY: letter.positionY,
-              color: letter.color
-            }),
-          })
-          data.data.letter.push(letter)
-          mode.type = modetype.NONE
-          draw()
+          setLetterCreate({type: modetype.LETTERCREATE, positionX: world.x, positionY: world.y})
         }
+    //     const text = prompt("입력")
+    //     if (text) {
+    //       mode.type = modetype.LETTERCREATE
+    //       // setMode({...mode, type: modetype.LETTERCREATE})
+    //       // const data = data_ref.current
+    //       const letter = {
+    //         "id": data.data.letter.length + 1,
+    //         "positionX": world.x,
+    //         "positionY": world.y,
+    //         "rotation": 0,
+    //         "letter": text,
+    //         "color": "000000",
+    //       }
+    //       fetch("http://localhost:8080/api/letter", {
+    //         method: "POST",
+    //         headers: {
+    //             'Content-Type': 'application/json; charset=UTF-8',
+    //         },
+    //         body: JSON.stringify({
+    //           paper: id,
+    //           letter: letter.letter,
+    //           positionX: letter.positionX,
+    //           positionY: letter.positionY,
+    //           color: letter.color
+    //         }),
+    //       })
+    //       data.data.letter.push(letter)
+    //       mode.type = modetype.NONE
+    //       // setMode({...mode, type: modetype.NONE})
+    //       draw()
+    //     }
         break
       }
     }
   }
 
-  // useEffect(() => {
-  //   if (loading) return
-  //   if (canvas_ref.current === null) return
-  //   if (ctx_ref.current === null) return
-  //   draw()
-  //   console.log('실행')
-  // }, [loading, canvas_ref, ctx_ref])
-
   return (
-    // loading ? <p>loading ...</p>
-    //   : (
+    error ? <p style={{whiteSpace: "pre-line", textAlign: 'center'}}>{error}</p>
+      : (
         <>
           <canvas ref={canvas_ref} onMouseDown={onMouseDown} onClick={onClick} onDoubleClick={onDoubleClick} onWheel={onWheel} id='myCanvas'></canvas>
-          {/* <TextCreate /> */}
+          {letterCreate.type === modetype.LETTERCREATE && <TextCreate position={{positionX: letterCreate.positionX, positionY: letterCreate.positionY}} setLetterCretae={setLetterCreate} dataDispatch={dataDispatch} id={id} />}
+          {letterClick && <TextUpdate key={letterClick.id} letter={letterClick} setLetterClick={setLetterClick} dataDispatch={dataDispatch} id={id}/>}
         </>
-      // )
+      )
   )
 }
 
